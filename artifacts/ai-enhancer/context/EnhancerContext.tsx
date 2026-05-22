@@ -39,6 +39,8 @@ interface EnhancerContextValue {
   setScale: (s: 2 | 4) => Promise<void>;
   restoreFaces: boolean;
   setRestoreFaces: (v: boolean) => Promise<void>;
+  demoMode: boolean;
+  setDemoMode: (v: boolean) => Promise<void>;
   history: HistoryItem[];
   addToHistory: (item: HistoryItem) => void;
   clearHistory: () => void;
@@ -52,6 +54,7 @@ const KEYS = {
   serverUrl: "@enhancer/serverUrl",
   scale: "@enhancer/scale",
   restoreFaces: "@enhancer/restoreFaces",
+  demoMode: "@enhancer/demoMode",
   history: "@enhancer/history",
 };
 
@@ -59,6 +62,7 @@ export function EnhancerProvider({ children }: { children: React.ReactNode }) {
   const [serverUrl, _setServerUrl] = useState("");
   const [scale, _setScale] = useState<2 | 4>(4);
   const [restoreFaces, _setRestoreFaces] = useState(true);
+  const [demoMode, _setDemoMode] = useState(false);
   const [history, _setHistory] = useState<HistoryItem[]>([]);
   const [currentResult, setCurrentResult] = useState<EnhancementResult | null>(null);
   const loaded = useRef(false);
@@ -66,15 +70,17 @@ export function EnhancerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [url, sc, rf, hist] = await Promise.all([
+        const [url, sc, rf, dm, hist] = await Promise.all([
           AsyncStorage.getItem(KEYS.serverUrl),
           AsyncStorage.getItem(KEYS.scale),
           AsyncStorage.getItem(KEYS.restoreFaces),
+          AsyncStorage.getItem(KEYS.demoMode),
           AsyncStorage.getItem(KEYS.history),
         ]);
         if (url) _setServerUrl(url);
         if (sc) _setScale(Number(sc) as 2 | 4);
         if (rf !== null) _setRestoreFaces(rf === "true");
+        if (dm !== null) _setDemoMode(dm === "true");
         if (hist) _setHistory(JSON.parse(hist) as HistoryItem[]);
       } catch {}
       loaded.current = true;
@@ -96,16 +102,18 @@ export function EnhancerProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(KEYS.restoreFaces, String(v));
   }, []);
 
-  const addToHistory = useCallback(
-    (item: HistoryItem) => {
-      _setHistory((prev) => {
-        const next = [item, ...prev].slice(0, 20);
-        AsyncStorage.setItem(KEYS.history, JSON.stringify(next)).catch(() => {});
-        return next;
-      });
-    },
-    []
-  );
+  const setDemoMode = useCallback(async (v: boolean) => {
+    _setDemoMode(v);
+    await AsyncStorage.setItem(KEYS.demoMode, String(v));
+  }, []);
+
+  const addToHistory = useCallback((item: HistoryItem) => {
+    _setHistory((prev) => {
+      const next = [item, ...prev].slice(0, 20);
+      AsyncStorage.setItem(KEYS.history, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const clearHistory = useCallback(() => {
     _setHistory([]);
@@ -121,6 +129,8 @@ export function EnhancerProvider({ children }: { children: React.ReactNode }) {
         setScale,
         restoreFaces,
         setRestoreFaces,
+        demoMode,
+        setDemoMode,
         history,
         addToHistory,
         clearHistory,

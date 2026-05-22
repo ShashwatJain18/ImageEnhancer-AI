@@ -1,31 +1,26 @@
 import { Feather, Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import colors from "@/constants/colors";
 import { HistoryItem, useEnhancer } from "@/context/EnhancerContext";
 
 export default function HomeScreen() {
-  const scheme = useColorScheme();
-  const isDark = scheme === "dark";
-  const C = isDark ? colors.dark : colors.dark; // always dark
+  const C = colors.dark;
   const insets = useSafeAreaInsets();
 
   const {
@@ -34,6 +29,7 @@ export default function HomeScreen() {
     setScale,
     restoreFaces,
     setRestoreFaces,
+    demoMode,
     history,
     addToHistory,
     setCurrentResult,
@@ -79,12 +75,32 @@ export default function HomeScreen() {
     }
   }, []);
 
+  const readImageBase64 = useCallback(async (uri: string): Promise<string> => {
+    if (Platform.OS === "web") {
+      const res = await fetch(uri);
+      const blob = await res.blob();
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve((reader.result as string).split(",")[1] ?? "");
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+    const { default: FileSystem } = await import("expo-file-system");
+    return FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  }, []);
+
   const handleEnhance = useCallback(async () => {
     if (!selectedUri) return;
-    if (!serverUrl) {
+
+    // No server and not demo mode → guide to settings
+    if (!serverUrl && !demoMode) {
       Alert.alert(
         "No Server Configured",
-        "Please set your FastAPI server URL in Settings first.",
+        "Add your FastAPI server URL in Settings, or enable Demo Mode to try the full UI without a backend.",
         [
           { text: "Cancel", style: "cancel" },
           { text: "Open Settings", onPress: () => router.push("/settings") },
@@ -95,10 +111,45 @@ export default function HomeScreen() {
 
     setIsEnhancing(true);
     setUploadProgress(0);
-    setStatusLabel("Uploading image…");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
+      // ── Demo mode path ──────────────────────────────────────────────────
+      if (demoMode) {
+        setStatusLabel("Reading image…");
+        setUploadProgress(0.2);
+        const base64 = await readImageBase64(selectedUri);
+
+        setStatusLabel("Simulating AI enhancement…");
+        setUploadProgress(0.5);
+        await new Promise((r) => setTimeout(r, 1600));
+        setUploadProgress(0.9);
+
+        // Fake original dimensions; enhanced = scale×
+        const fakeW = 640, fakeH = 480;
+        const result = {
+          originalUri: selectedUri,
+          enhancedBase64: base64,        // same image — demo only
+          originalWidth: fakeW,
+          originalHeight: fakeH,
+          enhancedWidth: fakeW * scale,
+          enhancedHeight: fakeH * scale,
+          processingTime: 1.2 + Math.random() * 1.4,
+          scale,
+        };
+        setCurrentResult(result);
+        addToHistory({
+          id: Date.now().toString() + Math.random().toString(36).slice(2),
+          ...result,
+          createdAt: new Date().toISOString(),
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        router.push("/result");
+        return;
+      }
+
+      // ── Real API path ───────────────────────────────────────────────────
+      setStatusLabel("Uploading image…");
       const formData = new FormData();
 
       if (Platform.OS === "web") {
@@ -146,16 +197,12 @@ export default function HomeScreen() {
         processingTime: json.processing_time_seconds as number,
         scale: json.scale as number,
       };
-
       setCurrentResult(result);
-
-      const historyItem: HistoryItem = {
+      addToHistory({
         id: Date.now().toString() + Math.random().toString(36).slice(2),
         ...result,
         createdAt: new Date().toISOString(),
-      };
-      addToHistory(historyItem);
-
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.push("/result");
     } catch (err: any) {
@@ -166,7 +213,7 @@ export default function HomeScreen() {
       setStatusLabel("");
       setUploadProgress(0);
     }
-  }, [selectedUri, serverUrl, scale, restoreFaces, addToHistory, setCurrentResult]);
+  }, [selectedUri, serverUrl, demoMode, scale, restoreFaces, readImageBase64, addToHistory, setCurrentResult]);
 
   return (
     <View style={[styles.root, { backgroundColor: C.background }]}>
@@ -361,17 +408,26 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Server warning */}
+        {/* Server / demo mode banner */}
         {!serverUrl && !selectedUri && (
-          <TouchableOpacity
-            style={[styles.warningBanner, { backgroundColor: C.card, borderColor: "#EF444440" }]}
-            onPress={() => router.push("/settings")}
-          >
-            <Ionicons name="warning-outline" size={16} color="#EF4444" />
-            <Text style={[styles.warningText, { color: "#EF4444" }]}>
-              No backend server configured — tap to set up
-            </Text>
-          </TouchableOpacity>
+          demoMode ? (
+            <View style={[styles.warningBanner, { backgroundColor: "rgba(124,58,237,0.10)", borderColor: "#7C3AED55" }]}>
+              <Ionicons name="flask-outline" size={16} color="#A78BFA" />
+              <Text style={[styles.warningText, { color: "#A78BFA" }]}>
+                Demo Mode on — AI results are simulated
+              </Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.warningBanner, { backgroundColor: C.card, borderColor: "#EF444440" }]}
+              onPress={() => router.push("/settings")}
+            >
+              <Ionicons name="warning-outline" size={16} color="#EF4444" />
+              <Text style={[styles.warningText, { color: "#EF4444" }]}>
+                No backend configured — tap to set up or enable Demo Mode
+              </Text>
+            </TouchableOpacity>
+          )
         )}
 
         {/* Feature tiles (when no image selected) */}

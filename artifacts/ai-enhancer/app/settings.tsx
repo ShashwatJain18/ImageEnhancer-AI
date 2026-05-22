@@ -29,6 +29,8 @@ export default function SettingsScreen() {
     setScale,
     restoreFaces,
     setRestoreFaces,
+    demoMode,
+    setDemoMode,
     clearHistory,
   } = useEnhancer();
 
@@ -131,6 +133,40 @@ export default function SettingsScreen() {
               <Text style={styles.fillBtnText}>Save</Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Demo Mode */}
+        <Text style={[styles.sectionHeader, { color: C.mutedForeground }]}>
+          DEMO MODE
+        </Text>
+        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons name="flask-outline" size={18} color="#7C3AED" />
+              <View>
+                <Text style={[styles.rowTitle, { color: C.foreground }]}>
+                  Demo Mode
+                </Text>
+                <Text style={[styles.rowSub, { color: C.mutedForeground }]}>
+                  Try the full UI without a backend server
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={demoMode}
+              onValueChange={setDemoMode}
+              trackColor={{ false: C.border, true: "rgba(124,58,237,0.4)" }}
+              thumbColor={demoMode ? "#7C3AED" : C.mutedForeground}
+            />
+          </View>
+          {demoMode && (
+            <View style={[styles.demoNote, { backgroundColor: "rgba(124,58,237,0.08)", borderColor: "#7C3AED33" }]}>
+              <Ionicons name="information-circle-outline" size={14} color="#A78BFA" />
+              <Text style={[styles.demoNoteText, { color: "#A78BFA" }]}>
+                Enhancement is simulated — the original image is shown as the result with fake stats. Disable this and set a server URL for real AI upscaling.
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Enhancement */}
@@ -347,4 +383,14 @@ const styles = StyleSheet.create({
   },
   scaleChipText: { fontSize: 13, fontWeight: "700" },
   divider: { height: 1, marginHorizontal: -16 },
+  demoNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  demoNoteText: { fontSize: 12, lineHeight: 17, flex: 1 },
 });
