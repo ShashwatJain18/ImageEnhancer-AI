@@ -1,0 +1,162 @@
+IMPORTANT:
+Do NOT only describe the project.
+
+Actually CREATE the FULL project files and folders inside the workspace.
+
+Generate a COMPLETE runnable project with real files populated in the Replit workspace.
+
+==================================================
+PROJECT
+=======
+
+Build a COMPLETE AI Image Enhancer app using:
+
+Frontend:
+
+* Flutter
+* Material 3
+* Dark modern UI
+
+Backend:
+
+* FastAPI
+* Python
+* Real-ESRGAN
+* GFPGAN
+
+==================================================
+CRITICAL REQUIREMENT
+====================
+
+You MUST:
+
+* create actual files in the workspace
+* create all folders
+* populate all source code files
+* generate runnable code
+* avoid placeholder-only responses
+* avoid explanation-only output
+
+I should be able to:
+
+* open files
+* run backend
+* run Flutter app
+* build APK
+
+==================================================
+CREATE THESE DIRECTORIES
+========================
+
+backend/
+flutter_app/
+
+==================================================
+BACKEND REQUIREMENTS
+====================
+
+Inside backend create:
+
+* main.py
+* requirements.txt
+* routes/
+* services/
+* uploads/
+* outputs/
+* ai_models/
+
+Implement:
+
+* FastAPI app
+* POST /enhance
+* GET /health
+* image upload
+* Real-ESRGAN placeholder integration
+* GFPGAN placeholder integration
+* proper error handling
+* uvicorn startup
+
+requirements.txt must include:
+
+* fastapi
+* uvicorn
+* pillow
+* python-multipart
+* opencv-python
+* torch
+* torchvision
+
+==================================================
+FLUTTER REQUIREMENTS
+====================
+
+Inside flutter_app create COMPLETE Flutter project.
+
+Generate:
+
+* pubspec.yaml
+* lib/main.dart
+* screens/
+* widgets/
+* services/
+* providers/
+* themes/
+
+Create these screens:
+
+* SplashScreen
+* HomeScreen
+* ResultScreen
+* SettingsScreen
+
+Features:
+
+* image upload
+* API integration
+* loading animation
+* before/after comparison
+* dark premium UI
+* responsive layout
+
+Use:
+
+* provider or riverpod
+* dio
+* image_picker
+* before_after
+* lottie
+
+==================================================
+IMPORTANT
+=========
+
+The Flutter app MUST:
+
+* compile successfully
+* avoid deprecated APIs
+* include imports correctly
+* include routing
+* include theme setup
+* include Android permissions
+
+==================================================
+SETUP FILE
+==========
+
+Create:
+SETUP.md
+
+with:
+
+* backend install commands
+* flutter install commands
+* emulator setup
+* APK build commands
+
+==================================================
+FINAL REQUIREMENT
+=================
+
+DO NOT stop after explanation.
+
+Actually generate the project files in the workspace file explorer.
