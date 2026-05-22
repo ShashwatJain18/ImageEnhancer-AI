@@ -1,0 +1,235 @@
+You are an expert full-stack AI engineer.
+
+Build a COMPLETE production-ready AI Image Enhancer application with BOTH frontend and backend fully integrated.
+
+==================================================
+TECH STACK
+==========
+
+Frontend:
+
+* Flutter
+* Material 3
+* Dark modern UI
+
+Backend:
+
+* FastAPI
+* Python 3.11
+* Real-ESRGAN
+* GFPGAN
+
+Development Environment:
+
+* VS Code compatible
+* Android APK support
+
+==================================================
+APP GOAL
+========
+
+Create an AI Image Enhancer app that can:
+
+* Upload images
+* Enhance image quality using Real-ESRGAN
+* Restore faces using GFPGAN
+* Show before/after comparison
+* Download enhanced image
+* Share enhanced image
+* Work on Android devices
+* Build APK successfully
+
+==================================================
+FRONTEND REQUIREMENTS
+=====================
+
+Build a beautiful modern Flutter app.
+
+Use:
+
+* Material 3
+* Dark theme
+* Purple/blue gradient accents
+* Responsive design
+* Clean architecture
+* Provider or Riverpod state management
+
+==================================================
+SCREENS
+=======
+
+1. Splash Screen
+
+* Animated logo
+* Smooth fade animation
+* Gradient dark background
+
+2. Home Screen
+   Features:
+
+* Upload image card
+* Gallery picker
+* Camera picker
+* Image preview
+* Enhance button
+* Processing loader
+* Elegant empty state
+
+3. Result Screen
+   Features:
+
+* Before/after comparison slider
+* Zoom support
+* Download button
+* Share button
+* Back button
+
+4. Settings Screen
+   Features:
+
+* Dark mode toggle
+* API server configuration
+* About section
+
+==================================================
+FLUTTER PACKAGES
+================
+
+Use:
+
+* image_picker
+* dio
+* provider or flutter_riverpod
+* before_after
+* permission_handler
+* path_provider
+* lottie
+* cached_network_image
+
+==================================================
+BACKEND REQUIREMENTS
+====================
+
+Create complete FastAPI backend with:
+
+* POST /enhance endpoint
+* GET /health endpoint
+* Image upload support
+* Real-ESRGAN enhancement
+* GFPGAN face restoration
+* Proper error handling
+* Async processing
+* File cleanup
+
+==================================================
+AI MODEL REQUIREMENTS
+=====================
+
+Integrate:
+
+* Real-ESRGAN x4 model
+* GFPGAN
+
+Requirements:
+
+* Auto-download model weights
+* GPU CUDA support if available
+* CPU fallback support
+* High-quality enhancement
+
+==================================================
+PROJECT STRUCTURE
+=================
+
+Generate complete folder structure for:
+
+Frontend:
+
+* screens
+* widgets
+* services
+* providers
+* models
+* utils
+* themes
+
+Backend:
+
+* routes
+* services
+* ai_models
+* uploads
+* outputs
+
+==================================================
+IMPORTANT REQUIREMENTS
+======================
+
+Generate ALL required files including:
+
+* pubspec.yaml
+* requirements.txt
+* main.dart
+* FastAPI main.py
+* API service classes
+* Routing
+* Theme files
+* Widgets
+* Model setup
+
+==================================================
+CODE QUALITY
+============
+
+The generated code MUST:
+
+* compile successfully
+* follow best practices
+* include comments
+* avoid deprecated APIs
+* use clean architecture
+* include proper imports
+* avoid syntax errors
+
+==================================================
+ANDROID REQUIREMENTS
+====================
+
+Configure:
+
+* Android permissions
+* Gradle setup
+* APK build support
+* Release configuration
+
+==================================================
+BONUS FEATURES
+==============
+
+If possible include:
+
+* Upload progress bar
+* Image enhancement history
+* Local cache
+* Smooth animations
+* Swipe comparison
+* Elegant loading states
+
+==================================================
+OUTPUT FORMAT
+=============
+
+Generate:
+
+1. Full folder structure
+2. Backend code first
+3. Flutter frontend code
+4. Setup instructions
+5. Run instructions
+6. APK build instructions
+
+Do not skip files.
+Do not provide partial implementation.
+Generate production-level code ready for further development and deployment.
+
+The UI should look premium and modern like a professional AI-powered mobile app.
