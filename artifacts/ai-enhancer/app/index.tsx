@@ -1,0 +1,632 @@
+import { Feather, Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useColorScheme,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import colors from "@/constants/colors";
+import { HistoryItem, useEnhancer } from "@/context/EnhancerContext";
+
+export default function HomeScreen() {
+  const scheme = useColorScheme();
+  const isDark = scheme === "dark";
+  const C = isDark ? colors.dark : colors.dark; // always dark
+  const insets = useSafeAreaInsets();
+
+  const {
+    serverUrl,
+    scale,
+    setScale,
+    restoreFaces,
+    setRestoreFaces,
+    history,
+    addToHistory,
+    setCurrentResult,
+  } = useEnhancer();
+
+  const [selectedUri, setSelectedUri] = useState<string | null>(null);
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [statusLabel, setStatusLabel] = useState("");
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  const pickFromGallery = useCallback(async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow photo library access.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 1,
+      allowsEditing: false,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setSelectedUri(result.assets[0].uri);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  }, []);
+
+  const pickFromCamera = useCallback(async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow camera access.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 1,
+      allowsEditing: false,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setSelectedUri(result.assets[0].uri);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  }, []);
+
+  const handleEnhance = useCallback(async () => {
+    if (!selectedUri) return;
+    if (!serverUrl) {
+      Alert.alert(
+        "No Server Configured",
+        "Please set your FastAPI server URL in Settings first.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => router.push("/settings") },
+        ]
+      );
+      return;
+    }
+
+    setIsEnhancing(true);
+    setUploadProgress(0);
+    setStatusLabel("Uploading image…");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      const formData = new FormData();
+
+      if (Platform.OS === "web") {
+        const response = await fetch(selectedUri);
+        const blob = await response.blob();
+        formData.append("file", blob, "image.jpg");
+      } else {
+        const filename = selectedUri.split("/").pop() ?? "image.jpg";
+        const ext = filename.split(".").pop()?.toLowerCase() ?? "jpg";
+        const mimeType = ext === "png" ? "image/png" : "image/jpeg";
+        (formData as any).append("file", {
+          uri: selectedUri,
+          name: filename,
+          type: mimeType,
+        });
+      }
+
+      formData.append("scale", String(scale));
+      formData.append("restore_faces", String(restoreFaces));
+
+      setStatusLabel("Enhancing with AI…");
+      setUploadProgress(0.3);
+
+      const res = await fetch(`${serverUrl.replace(/\/$/, "")}/enhance`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Server error" }));
+        throw new Error(err.detail ?? `HTTP ${res.status}`);
+      }
+
+      setUploadProgress(0.9);
+      const json = await res.json();
+      setUploadProgress(1);
+
+      const result = {
+        originalUri: selectedUri,
+        enhancedBase64: json.enhanced_base64 as string,
+        originalWidth: json.original_width as number,
+        originalHeight: json.original_height as number,
+        enhancedWidth: json.enhanced_width as number,
+        enhancedHeight: json.enhanced_height as number,
+        processingTime: json.processing_time_seconds as number,
+        scale: json.scale as number,
+      };
+
+      setCurrentResult(result);
+
+      const historyItem: HistoryItem = {
+        id: Date.now().toString() + Math.random().toString(36).slice(2),
+        ...result,
+        createdAt: new Date().toISOString(),
+      };
+      addToHistory(historyItem);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push("/result");
+    } catch (err: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("Enhancement Failed", err.message ?? "Unknown error");
+    } finally {
+      setIsEnhancing(false);
+      setStatusLabel("");
+      setUploadProgress(0);
+    }
+  }, [selectedUri, serverUrl, scale, restoreFaces, addToHistory, setCurrentResult]);
+
+  return (
+    <View style={[styles.root, { backgroundColor: C.background }]}>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: topPad + 12 }]}>
+        <View style={styles.headerLeft}>
+          <LinearGradient
+            colors={["#7C3AED", "#2563EB"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.logoBox}
+          >
+            <Ionicons name="sparkles" size={18} color="white" />
+          </LinearGradient>
+          <Text style={[styles.headerTitle, { color: C.foreground }]}>
+            AI Enhancer
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: C.card, borderColor: C.border }]}
+          onPress={() => router.push("/settings")}
+        >
+          <Feather name="settings" size={18} color={C.mutedForeground} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero title */}
+        <View style={styles.heroText}>
+          <Text style={[styles.heroTitle, { color: C.foreground }]}>
+            Upscale & Restore
+          </Text>
+          <Text style={[styles.heroSub, { color: C.mutedForeground }]}>
+            Real-ESRGAN × GFPGAN — up to 4× resolution
+          </Text>
+        </View>
+
+        {/* Upload / Preview area */}
+        {selectedUri ? (
+          <View style={[styles.previewCard, { borderColor: C.border }]}>
+            <Image
+              source={{ uri: selectedUri }}
+              style={styles.previewImage}
+              resizeMode="cover"
+            />
+            <TouchableOpacity
+              style={styles.removeBtn}
+              onPress={() => setSelectedUri(null)}
+            >
+              <Ionicons name="close" size={16} color="white" />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.uploadCard, { borderColor: "#7C3AED55", backgroundColor: C.card }]}
+            onPress={pickFromGallery}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={["#7C3AED", "#2563EB"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.uploadIconCircle}
+            >
+              <Ionicons name="image-outline" size={32} color="white" />
+            </LinearGradient>
+            <Text style={[styles.uploadTitle, { color: C.foreground }]}>
+              Tap to upload image
+            </Text>
+            <Text style={[styles.uploadSub, { color: C.mutedForeground }]}>
+              JPG, PNG, WEBP — up to 10 MB
+            </Text>
+            <View style={styles.pickerRow}>
+              <TouchableOpacity
+                style={[styles.pickerBtn, { backgroundColor: C.muted, borderColor: C.border }]}
+                onPress={pickFromGallery}
+              >
+                <Feather name="image" size={14} color={C.mutedForeground} />
+                <Text style={[styles.pickerBtnText, { color: C.mutedForeground }]}>
+                  Gallery
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.pickerBtn, { backgroundColor: C.muted, borderColor: C.border }]}
+                onPress={pickFromCamera}
+              >
+                <Feather name="camera" size={14} color={C.mutedForeground} />
+                <Text style={[styles.pickerBtnText, { color: C.mutedForeground }]}>
+                  Camera
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* Options (only when image selected) */}
+        {selectedUri && (
+          <View style={styles.optionsSection}>
+            <View style={styles.optionsRow}>
+              {/* Scale chips */}
+              <View style={styles.chipGroup}>
+                {([2, 4] as const).map((s) => (
+                  <TouchableOpacity
+                    key={s}
+                    style={[
+                      styles.chip,
+                      { borderColor: scale === s ? "#7C3AED" : C.border },
+                      scale === s && styles.chipActive,
+                    ]}
+                    onPress={() => setScale(s)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: scale === s ? "#7C3AED" : C.mutedForeground },
+                      ]}
+                    >
+                      {s}× Scale
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Restore faces toggle */}
+              <TouchableOpacity
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: restoreFaces ? "#7C3AED" : C.border,
+                    backgroundColor: restoreFaces
+                      ? "rgba(124,58,237,0.12)"
+                      : C.card,
+                  },
+                ]}
+                onPress={() => setRestoreFaces(!restoreFaces)}
+              >
+                <Ionicons
+                  name="face-happy-outline"
+                  size={14}
+                  color={restoreFaces ? "#7C3AED" : C.mutedForeground}
+                />
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: restoreFaces ? "#7C3AED" : C.mutedForeground,
+                      marginLeft: 4,
+                    },
+                  ]}
+                >
+                  Face Restore
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Enhance button */}
+            {isEnhancing ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator color="#7C3AED" size="small" />
+                <View style={styles.progressBar}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: `${uploadProgress * 100}%` as any },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.statusText, { color: C.mutedForeground }]}>
+                  {statusLabel}
+                </Text>
+              </View>
+            ) : (
+              <TouchableOpacity onPress={handleEnhance} activeOpacity={0.85}>
+                <LinearGradient
+                  colors={["#7C3AED", "#2563EB"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.enhanceBtn}
+                >
+                  <Ionicons name="sparkles" size={20} color="white" />
+                  <Text style={styles.enhanceBtnText}>Enhance Image</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {/* Server warning */}
+        {!serverUrl && !selectedUri && (
+          <TouchableOpacity
+            style={[styles.warningBanner, { backgroundColor: C.card, borderColor: "#EF444440" }]}
+            onPress={() => router.push("/settings")}
+          >
+            <Ionicons name="warning-outline" size={16} color="#EF4444" />
+            <Text style={[styles.warningText, { color: "#EF4444" }]}>
+              No backend server configured — tap to set up
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Feature tiles (when no image selected) */}
+        {!selectedUri && (
+          <View style={styles.tilesSection}>
+            {[
+              { icon: "cloud-download-outline" as const, title: "Auto-download models", sub: "Weights fetched on first server run" },
+              { icon: "flash-outline" as const, title: "GPU accelerated", sub: "CUDA with automatic CPU fallback" },
+              { icon: "expand-outline" as const, title: "Up to 4× upscale", sub: "Crystal-clear results in seconds" },
+            ].map((t) => (
+              <View
+                key={t.title}
+                style={[styles.tile, { backgroundColor: C.card, borderColor: C.border }]}
+              >
+                <LinearGradient
+                  colors={["#7C3AED", "#2563EB"]}
+                  style={styles.tileIcon}
+                >
+                  <Ionicons name={t.icon} size={18} color="white" />
+                </LinearGradient>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.tileTitle, { color: C.foreground }]}>
+                    {t.title}
+                  </Text>
+                  <Text style={[styles.tileSub, { color: C.mutedForeground }]}>
+                    {t.sub}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* History */}
+        {history.length > 0 && !selectedUri && (
+          <View style={styles.historySection}>
+            <Text style={[styles.sectionTitle, { color: C.foreground }]}>
+              Recent
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {history.slice(0, 8).map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.historyItem, { borderColor: C.border }]}
+                  onPress={() => {
+                    setCurrentResult({
+                      originalUri: item.originalUri,
+                      enhancedBase64: item.enhancedBase64,
+                      originalWidth: item.originalWidth,
+                      originalHeight: item.originalHeight,
+                      enhancedWidth: item.enhancedWidth,
+                      enhancedHeight: item.enhancedHeight,
+                      processingTime: item.processingTime,
+                      scale: item.scale,
+                    });
+                    router.push("/result");
+                  }}
+                >
+                  <Image
+                    source={{ uri: item.originalUri }}
+                    style={styles.historyThumb}
+                    resizeMode="cover"
+                  />
+                  <Text style={[styles.historyLabel, { color: C.mutedForeground }]}>
+                    {item.scale}×
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  logoBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  scroll: { paddingHorizontal: 20, paddingTop: 4 },
+  heroText: { marginBottom: 20 },
+  heroTitle: { fontSize: 26, fontWeight: "800", letterSpacing: -0.5 },
+  heroSub: { fontSize: 13, marginTop: 4 },
+
+  // Upload card
+  uploadCard: {
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderRadius: 20,
+    alignItems: "center",
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+    marginBottom: 24,
+  },
+  uploadIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  uploadTitle: { fontSize: 17, fontWeight: "700", marginBottom: 6 },
+  uploadSub: { fontSize: 12, marginBottom: 20 },
+  pickerRow: { flexDirection: "row", gap: 12 },
+  pickerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 30,
+    borderWidth: 1,
+  },
+  pickerBtnText: { fontSize: 13, fontWeight: "600" },
+
+  // Preview
+  previewCard: {
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    aspectRatio: 1,
+    marginBottom: 20,
+  },
+  previewImage: { width: "100%", height: "100%" },
+  removeBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Options
+  optionsSection: { marginBottom: 24 },
+  optionsRow: { flexDirection: "row", gap: 10, marginBottom: 16, flexWrap: "wrap" },
+  chipGroup: { flexDirection: "row", gap: 10 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    backgroundColor: "rgba(124,58,237,0.08)",
+  },
+  chipActive: { backgroundColor: "rgba(124,58,237,0.12)" },
+  chipText: { fontSize: 13, fontWeight: "600" },
+
+  // Loading
+  loadingBox: { alignItems: "center", gap: 12, paddingVertical: 8 },
+  progressBar: {
+    width: "100%",
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: "rgba(124,58,237,0.2)",
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+    backgroundColor: "#7C3AED",
+  },
+  statusText: { fontSize: 13 },
+
+  // Enhance button
+  enhanceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    height: 54,
+    borderRadius: 16,
+  },
+  enhanceBtnText: { color: "white", fontSize: 16, fontWeight: "700" },
+
+  // Warning
+  warningBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 24,
+  },
+  warningText: { fontSize: 13, fontWeight: "500", flex: 1 },
+
+  // Tiles
+  tilesSection: { gap: 10, marginBottom: 24 },
+  tile: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  tileIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileTitle: { fontSize: 13, fontWeight: "600", marginBottom: 2 },
+  tileSub: { fontSize: 12 },
+
+  // History
+  historySection: { marginBottom: 16 },
+  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 12 },
+  historyItem: {
+    width: 90,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    marginRight: 10,
+  },
+  historyThumb: { width: 90, height: 90 },
+  historyLabel: {
+    textAlign: "center",
+    fontSize: 11,
+    fontWeight: "600",
+    paddingVertical: 4,
+  },
+});
