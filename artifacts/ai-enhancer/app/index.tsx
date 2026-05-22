@@ -36,6 +36,7 @@ export default function HomeScreen() {
   } = useEnhancer();
 
   const [selectedUri, setSelectedUri] = useState<string | null>(null);
+  const [selectedBase64, setSelectedBase64] = useState<string | null>(null);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [statusLabel, setStatusLabel] = useState("");
@@ -50,11 +51,13 @@ export default function HomeScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      quality: 1,
+      quality: 0.92,
       allowsEditing: false,
+      base64: true,
     });
     if (!result.canceled && result.assets[0]) {
       setSelectedUri(result.assets[0].uri);
+      setSelectedBase64(result.assets[0].base64 ?? null);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   }, []);
@@ -66,31 +69,15 @@ export default function HomeScreen() {
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
-      quality: 1,
+      quality: 0.92,
       allowsEditing: false,
+      base64: true,
     });
     if (!result.canceled && result.assets[0]) {
       setSelectedUri(result.assets[0].uri);
+      setSelectedBase64(result.assets[0].base64 ?? null);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-  }, []);
-
-  const readImageBase64 = useCallback(async (uri: string): Promise<string> => {
-    if (Platform.OS === "web") {
-      const res = await fetch(uri);
-      const blob = await res.blob();
-      return new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () =>
-          resolve((reader.result as string).split(",")[1] ?? "");
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    }
-    const { default: FileSystem } = await import("expo-file-system");
-    return FileSystem.readAsStringAsync(uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
   }, []);
 
   const handleEnhance = useCallback(async () => {
@@ -116,20 +103,21 @@ export default function HomeScreen() {
     try {
       // ── Demo mode path ──────────────────────────────────────────────────
       if (demoMode) {
-        setStatusLabel("Reading image…");
-        setUploadProgress(0.2);
-        const base64 = await readImageBase64(selectedUri);
-
+        if (!selectedBase64) {
+          throw new Error(
+            "Image data not available. Please try picking the image again."
+          );
+        }
         setStatusLabel("Simulating AI enhancement…");
-        setUploadProgress(0.5);
+        setUploadProgress(0.4);
         await new Promise((r) => setTimeout(r, 1600));
         setUploadProgress(0.9);
 
-        // Fake original dimensions; enhanced = scale×
-        const fakeW = 640, fakeH = 480;
+        const fakeW = 640;
+        const fakeH = 480;
         const result = {
           originalUri: selectedUri,
-          enhancedBase64: base64,        // same image — demo only
+          enhancedBase64: selectedBase64,
           originalWidth: fakeW,
           originalHeight: fakeH,
           enhancedWidth: fakeW * scale,
@@ -213,7 +201,7 @@ export default function HomeScreen() {
       setStatusLabel("");
       setUploadProgress(0);
     }
-  }, [selectedUri, serverUrl, demoMode, scale, restoreFaces, readImageBase64, addToHistory, setCurrentResult]);
+  }, [selectedUri, selectedBase64, serverUrl, demoMode, scale, restoreFaces, addToHistory, setCurrentResult]);
 
   return (
     <View style={[styles.root, { backgroundColor: C.background }]}>
@@ -268,7 +256,7 @@ export default function HomeScreen() {
             />
             <TouchableOpacity
               style={styles.removeBtn}
-              onPress={() => setSelectedUri(null)}
+              onPress={() => { setSelectedUri(null); setSelectedBase64(null); }}
             >
               <Ionicons name="close" size={16} color="white" />
             </TouchableOpacity>
