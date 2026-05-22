@@ -179,6 +179,7 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <View style={styles.rowLeft}>
               <Ionicons name="happy-outline" size={18} color="#7C3AED" />
+
               <View>
                 <Text style={[styles.rowTitle, { color: C.foreground }]}>
                   Face Restoration

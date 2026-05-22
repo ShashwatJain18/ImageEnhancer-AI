@@ -311,7 +311,7 @@ export default function HomeScreen() {
                 onPress={() => setRestoreFaces(!restoreFaces)}
               >
                 <Ionicons
-                  name="face-happy-outline"
+                  name="happy-outline"
                   size={14}
                   color={restoreFaces ? "#7C3AED" : C.mutedForeground}
                 />
@@ -408,9 +408,20 @@ export default function HomeScreen() {
         {/* History */}
         {history.length > 0 && !selectedUri && (
           <View style={styles.historySection}>
-            <Text style={[styles.sectionTitle, { color: C.foreground }]}>
-              Recent
-            </Text>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: C.foreground }]}>
+                Recent
+              </Text>
+              <TouchableOpacity
+                style={[styles.viewAllBtn, { borderColor: C.border }]}
+                onPress={() => router.push("/history")}
+              >
+                <Text style={[styles.viewAllText, { color: "#A78BFA" }]}>
+                  View All
+                </Text>
+                <Ionicons name="chevron-forward" size={13} color="#A78BFA" />
+              </TouchableOpacity>
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {history.slice(0, 8).map((item) => (
                 <TouchableOpacity
@@ -614,7 +625,23 @@ const styles = StyleSheet.create({
 
   // History
   historySection: { marginBottom: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 12 },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  sectionTitle: { fontSize: 16, fontWeight: "700" },
+  viewAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  viewAllText: { fontSize: 12, fontWeight: "600" },
   historyItem: {
     width: 90,
     borderRadius: 12,
