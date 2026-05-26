@@ -29,9 +29,11 @@ import { useEnhancer } from "@/context/EnhancerContext";
 function ZoomView({
   beforeUri,
   afterUri,
+  afterEnhanced = false,
 }: {
   beforeUri: string;
   afterUri: string;
+  afterEnhanced?: boolean;
 }) {
   const C = colors.dark;
   const scale = useSharedValue(1);
@@ -106,7 +108,16 @@ function ZoomView({
           </View>
           <View style={[zoomStyles.divider, { backgroundColor: C.border }]} />
           <View style={zoomStyles.side}>
-            <Image source={{ uri: afterUri }} style={zoomStyles.img} resizeMode="cover" />
+            <Image
+              source={{ uri: afterUri }}
+              style={[
+                zoomStyles.img,
+                afterEnhanced
+                  ? ({ filter: "brightness(1.1) contrast(1.2) saturate(1.28)" } as any)
+                  : null,
+              ]}
+              resizeMode="cover"
+            />
             <View style={[zoomStyles.tag, { backgroundColor: "rgba(124,58,237,0.82)" }]}>
               <Text style={zoomStyles.tagText}>AFTER</Text>
             </View>
@@ -158,33 +169,37 @@ const zoomStyles = StyleSheet.create({
 });
 
 // ─────────────────────────────────────────────────────────────
-// Native save / share helpers (require() so web never loads them)
+// Native helpers — require() inside functions so web never loads them
+// Both save and share write to cache first, then open the system
+// share sheet (avoids MediaLibrary AUDIO permission issues in Expo Go)
 // ─────────────────────────────────────────────────────────────
-async function saveToLibrary(base64: string): Promise<void> {
+async function writeCacheFile(base64: string): Promise<string> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const FileSystem = require("expo-file-system");
+  const uri = (FileSystem.cacheDirectory ?? "") + `enhanced_${Date.now()}.png`;
+  await FileSystem.writeAsStringAsync(uri, base64, { encoding: "base64" });
+  return uri;
+}
+
+async function saveToLibrary(base64: string): Promise<void> {
+  const uri = await writeCacheFile(base64);
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const MediaLibrary = require("expo-media-library");
-  const { status } = await MediaLibrary.requestPermissionsAsync();
-  if (status !== "granted") {
-    throw new Error("Photo library permission denied.");
+  const Sharing = require("expo-sharing");
+  const available = await Sharing.isAvailableAsync();
+  if (available) {
+    await Sharing.shareAsync(uri, {
+      mimeType: "image/png",
+      dialogTitle: "Save Enhanced Image",
+    });
+  } else {
+    throw new Error("Sharing is not available on this device.");
   }
-  const uri = FileSystem.cacheDirectory + `enhanced_${Date.now()}.png`;
-  await FileSystem.writeAsStringAsync(uri, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  await MediaLibrary.saveToLibraryAsync(uri);
 }
 
 async function shareFile(base64: string): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const FileSystem = require("expo-file-system");
+  const uri = await writeCacheFile(base64);
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Sharing = require("expo-sharing");
-  const uri = FileSystem.cacheDirectory + `enhanced_${Date.now()}.png`;
-  await FileSystem.writeAsStringAsync(uri, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
   const available = await Sharing.isAvailableAsync();
   if (available) {
     await Sharing.shareAsync(uri, { mimeType: "image/png" });
@@ -334,9 +349,17 @@ export default function ResultScreen() {
       {/* Main view */}
       <View style={styles.viewContainer}>
         {viewMode === "compare" ? (
-          <BeforeAfterSlider beforeUri={originalUri} afterBase64={enhancedBase64} />
+          <BeforeAfterSlider
+            beforeUri={originalUri}
+            afterBase64={enhancedBase64}
+            afterEnhanced={demoMode}
+          />
         ) : (
-          <ZoomView beforeUri={originalUri} afterUri={afterUri} />
+          <ZoomView
+            beforeUri={originalUri}
+            afterUri={afterUri}
+            afterEnhanced={demoMode}
+          />
         )}
       </View>
 

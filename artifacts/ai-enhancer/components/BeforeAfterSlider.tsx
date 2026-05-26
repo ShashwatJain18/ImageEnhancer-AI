@@ -11,11 +11,14 @@ import {
 interface BeforeAfterSliderProps {
   beforeUri: string;
   afterBase64: string;
+  /** Apply visual enhancement filter to the after image (demo mode) */
+  afterEnhanced?: boolean;
 }
 
 export default function BeforeAfterSlider({
   beforeUri,
   afterBase64,
+  afterEnhanced = false,
 }: BeforeAfterSliderProps) {
   const [divider, setDivider] = useState(0.5);
   const containerWidth = useRef(0);
@@ -60,7 +63,13 @@ export default function BeforeAfterSlider({
       >
         <Image
           source={{ uri: afterUri }}
-          style={[styles.afterImage, { width: containerWidth.current || 400 }]}
+          style={[
+            styles.afterImage,
+            { width: containerWidth.current || 400 },
+            afterEnhanced
+              ? ({ filter: "brightness(1.1) contrast(1.2) saturate(1.28)" } as any)
+              : null,
+          ]}
           resizeMode="cover"
         />
       </View>
