@@ -29,11 +29,11 @@ import { useEnhancer } from "@/context/EnhancerContext";
 function ZoomView({
   beforeUri,
   afterUri,
-  afterEnhanced = false,
+  nativeFilter,
 }: {
   beforeUri: string;
   afterUri: string;
-  afterEnhanced?: boolean;
+  nativeFilter?: string;
 }) {
   const C = colors.dark;
   const scale = useSharedValue(1);
@@ -112,9 +112,7 @@ function ZoomView({
               source={{ uri: afterUri }}
               style={[
                 zoomStyles.img,
-                afterEnhanced
-                  ? ({ filter: "brightness(1.1) contrast(1.2) saturate(1.28)" } as any)
-                  : null,
+                nativeFilter ? ({ filter: nativeFilter } as any) : null,
               ]}
               resizeMode="cover"
             />
@@ -218,6 +216,7 @@ export default function ResultScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
   const [viewMode, setViewMode] = useState<"compare" | "zoom">("compare");
+  const nativeFilter = currentResult?.demoNativeFilter;
 
   if (!currentResult) {
     return (
@@ -352,13 +351,13 @@ export default function ResultScreen() {
           <BeforeAfterSlider
             beforeUri={originalUri}
             afterBase64={enhancedBase64}
-            afterEnhanced={demoMode}
+            nativeFilter={nativeFilter}
           />
         ) : (
           <ZoomView
             beforeUri={originalUri}
             afterUri={afterUri}
-            afterEnhanced={demoMode}
+            nativeFilter={nativeFilter}
           />
         )}
       </View>

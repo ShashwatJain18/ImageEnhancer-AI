@@ -30,6 +30,8 @@ export interface EnhancementResult {
   enhancedHeight: number;
   processingTime: number;
   scale: number;
+  /** CSS filter string applied to the AFTER image in demo mode on native */
+  demoNativeFilter?: string;
 }
 
 interface EnhancerContextValue {

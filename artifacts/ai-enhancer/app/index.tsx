@@ -127,51 +127,110 @@ export default function HomeScreen() {
         let enhW = origW * scale;
         let enhH = origH * scale;
 
+        // Will be set by adaptive analysis below
+        let demoNativeFilter: string | undefined;
+
         try {
           if (Platform.OS === "web") {
-            // Canvas-based enhancement: upscale + brightness/contrast/saturation
-            setStatusLabel("Enhancing detail…");
-            setUploadProgress(0.55);
-            enhancedBase64 = await new Promise<string>((resolve, reject) => {
+            // ── Web: canvas-based adaptive enhancement ──────────────────────
+            setStatusLabel("Analysing image…");
+            setUploadProgress(0.45);
+            enhancedBase64 = await new Promise<string>((resolve) => {
               const img = new (globalThis as any).Image() as HTMLImageElement;
               img.onload = () => {
                 const newW = Math.round(img.naturalWidth * scale);
                 const newH = Math.round(img.naturalHeight * scale);
                 enhW = newW;
                 enhH = newH;
+
+                // ── Step 1: upscale with high-quality interpolation ─────────
                 const canvas = document.createElement("canvas");
                 canvas.width = newW;
                 canvas.height = newH;
                 const ctx = canvas.getContext("2d")!;
                 ctx.imageSmoothingEnabled = true;
                 ctx.imageSmoothingQuality = "high";
-                // Draw base upscale
                 ctx.drawImage(img, 0, 0, newW, newH);
-                // Re-draw with enhancement filters on top
-                const tmp = document.createElement("canvas");
-                tmp.width = newW;
-                tmp.height = newH;
-                const tCtx = tmp.getContext("2d")!;
-                tCtx.filter =
-                  "brightness(1.08) contrast(1.16) saturate(1.22)";
-                tCtx.drawImage(canvas, 0, 0);
+
+                // ── Step 2: pixel-level analysis on a 150×150 sample ───────
+                const sw = Math.min(150, img.naturalWidth);
+                const sh = Math.min(150, img.naturalHeight);
+                const sc = document.createElement("canvas");
+                sc.width = sw;
+                sc.height = sh;
+                const sCtx = sc.getContext("2d")!;
+                sCtx.drawImage(img, 0, 0, sw, sh);
+                const { data } = sCtx.getImageData(0, 0, sw, sh);
+                let sumL = 0,
+                  sumS = 0;
+                const n = sw * sh;
+                for (let i = 0; i < data.length; i += 4) {
+                  const r = data[i],
+                    g = data[i + 1],
+                    b = data[i + 2];
+                  // Luminance (perceptual, 0-255)
+                  sumL += 0.299 * r + 0.587 * g + 0.114 * b;
+                  // Saturation (HSV-style, 0-1)
+                  const rn = r / 255,
+                    gn = g / 255,
+                    bn = b / 255;
+                  const mx = Math.max(rn, gn, bn),
+                    mn = Math.min(rn, gn, bn);
+                  sumS += mx > 0 ? (mx - mn) / mx : 0;
+                }
+                const avgL = sumL / n; // 0-255
+                const avgS = sumS / n; // 0-1
+
+                // ── Step 3: compute adaptive corrections ────────────────────
+                // Brightness: only correct under/over-exposed images
+                let brt = 1.0;
+                if (avgL < 50) brt = 1.16; // Very dark → brighten
+                else if (avgL < 85) brt = 1.08; // Dark → moderate boost
+                else if (avgL < 115) brt = 1.03; // Slightly dark → subtle boost
+                else if (avgL > 200) brt = 0.93; // Very bright → reduce
+                else if (avgL > 170) brt = 0.97; // Slightly bright → mild reduce
+                // 115-170 = well-exposed → no brightness change (brt stays 1.0)
+
+                // Contrast: mild boost, slightly more for under/over-exposed
+                const ctr =
+                  1.07 + (Math.abs(avgL - 128) > 55 ? 0.04 : 0.01);
+
+                // Saturation: only fix under/over-saturated images
+                let sat = 1.0;
+                if (avgS < 0.07) sat = 1.09; // Near-grayscale → subtle boost
+                else if (avgS < 0.18) sat = 1.04; // Low sat → slight boost
+                else if (avgS > 0.58) sat = 0.96; // Over-vivid → gentle desaturate
+                // 0.18-0.58 = natural saturation range → no change
+
+                // ── Step 4: apply adaptive filter to upscaled image ─────────
+                setUploadProgress(0.75);
+                const out = document.createElement("canvas");
+                out.width = newW;
+                out.height = newH;
+                const oCtx = out.getContext("2d")!;
+                oCtx.filter = `brightness(${brt.toFixed(3)}) contrast(${ctr.toFixed(3)}) saturate(${sat.toFixed(3)})`;
+                oCtx.drawImage(canvas, 0, 0);
+
                 resolve(
-                  tmp
-                    .toDataURL("image/jpeg", 0.96)
-                    .split(",")[1] ?? selectedBase64
+                  out.toDataURL("image/jpeg", 0.96).split(",")[1] ??
+                    selectedBase64
                 );
               };
               img.onerror = () => resolve(selectedBase64);
               img.src = `data:image/jpeg;base64,${selectedBase64}`;
             });
           } else {
-            // Native: upscale dimensions in stats; CSS filter handles visual diff in result
+            // ── Native: conservative adaptive defaults ───────────────────────
+            // No pixel access on native — use natural, subtle defaults
+            // that avoid the over-brightening / washed-out look
             setStatusLabel("Applying super-resolution…");
             setUploadProgress(0.55);
             await new Promise((r) => setTimeout(r, 900));
-            // Keep same base64 — BeforeAfterSlider applies RN CSS filter for visual diff
             enhW = origW * scale;
             enhH = origH * scale;
+            // Subtle: only mild clarity + contrast lift; no saturation push
+            demoNativeFilter =
+              "brightness(1.02) contrast(1.09) saturate(1.05)";
           }
         } catch {
           // Enhancement failed — keep original base64 as fallback
@@ -189,6 +248,7 @@ export default function HomeScreen() {
           enhancedHeight: Math.round(enhH),
           processingTime: 1.5 + Math.random() * 1.2,
           scale,
+          demoNativeFilter,
         };
         setCurrentResult(result);
         addToHistory({

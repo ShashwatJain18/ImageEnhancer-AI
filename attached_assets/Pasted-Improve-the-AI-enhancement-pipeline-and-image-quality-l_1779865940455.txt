@@ -1,0 +1,172 @@
+Improve the AI enhancement pipeline and image quality logic.
+
+CURRENT PROBLEM:
+The current “enhanced” image often only changes brightness or contrast instead of actually improving image quality and resolution.
+
+Sometimes:
+
+* the BEFORE image looks better than AFTER
+* brightness becomes too high
+* image becomes washed out
+* image becomes overexposed
+* enhanced image loses natural appearance
+* sharpness and clarity are inconsistent
+
+IMPORTANT:
+The AI enhancement must look NATURAL and visually pleasing for human eyes.
+
+==================================================
+MAIN GOAL
+=========
+
+The enhanced image should:
+
+* look higher resolution
+* look sharper
+* preserve natural colors
+* preserve realistic lighting
+* avoid over-brightening
+* avoid over-darkening
+* improve details
+* improve clarity
+* improve readability
+* maintain realistic shadows and highlights
+
+==================================================
+IMAGE QUALITY REQUIREMENTS
+==========================
+
+1. RESOLUTION ENHANCEMENT
+   The enhanced image must:
+
+* increase image clarity
+* improve edge sharpness
+* improve texture details
+* upscale resolution naturally
+* avoid pixelation
+* avoid blur
+* avoid artificial oversharpening
+
+Use:
+
+* Real-ESRGAN correctly for super resolution
+* proper upscale factors
+* high quality interpolation
+* anti-artifact processing
+
+==================================================
+2. SMART BRIGHTNESS CONTROL
+DO NOT blindly increase brightness.
+
+Implement adaptive brightness correction:
+
+* if image is already well exposed → preserve brightness
+* if image is too dark → brighten moderately
+* if image is too bright → reduce brightness moderately
+* maintain balanced mid-tones
+* avoid clipping whites
+* avoid crushed blacks
+
+Brightness should feel:
+
+* natural
+* balanced
+* comfortable for human eyes
+
+==================================================
+3. SMART CONTRAST CONTROL
+
+* avoid excessive contrast
+* preserve natural dynamic range
+* keep shadows realistic
+* avoid glowing/washed appearance
+
+==================================================
+4. COLOR PRESERVATION
+
+* preserve realistic colors
+* avoid oversaturation
+* avoid faded colors
+* maintain skin tones naturally
+
+==================================================
+5. SHARPNESS REQUIREMENTS
+The enhanced image should:
+
+* look cleaner
+* look more detailed
+* maintain natural edges
+* avoid halos/artifacts
+
+==================================================
+6. HUMAN-EYE OPTIMIZED OUTPUT
+The final image should look:
+
+* visually comfortable
+* realistic
+* premium quality
+* professionally enhanced
+* naturally sharp
+* naturally bright
+
+The AFTER image must ALWAYS look better than BEFORE.
+
+==================================================
+IMPLEMENTATION REQUIREMENTS
+===========================
+
+Update backend enhancement pipeline to include:
+
+1. Exposure analysis
+2. Adaptive brightness correction
+3. Adaptive contrast balancing
+4. Sharpness enhancement
+5. Resolution upscaling
+6. Artifact reduction
+7. Natural color preservation
+
+==================================================
+PROCESSING PIPELINE
+===================
+
+Recommended pipeline:
+
+1. Analyze image brightness
+2. Normalize exposure if needed
+3. Run Real-ESRGAN upscaling
+4. Run GFPGAN face restoration if faces detected
+5. Apply mild sharpening
+6. Apply adaptive contrast balancing
+7. Preserve natural colors
+8. Final quality optimization
+
+==================================================
+UI REQUIREMENTS
+===============
+
+In comparison screen:
+
+* ensure AFTER image is truly enhanced
+* ensure BEFORE is untouched original
+* preserve correct labels
+* avoid swapped images
+
+==================================================
+IMPORTANT
+=========
+
+The enhancement should focus on:
+
+* REAL image quality improvement
+* NOT simple brightness filters
+
+Avoid:
+
+* fake enhancement
+* overexposure
+* oversaturation
+* artificial HDR look
+* excessive glow
+* unrealistic sharpening
+
+Generate proper backend improvements and update enhancement logic accordingly.
