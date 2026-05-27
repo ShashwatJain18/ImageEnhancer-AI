@@ -41,7 +41,7 @@ export default function BeforeAfterSlider({
     })
   ).current;
 
-  const afterUri = `data:image/png;base64,${afterBase64}`;
+  const afterUri = `data:image/jpeg;base64,${afterBase64}`;
 
   return (
     <View

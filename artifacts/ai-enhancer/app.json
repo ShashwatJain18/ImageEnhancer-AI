@@ -14,10 +14,24 @@
       "backgroundColor": "#0B0B10"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "AI Enhancer saves your enhanced images to your photo library.",
+        "NSPhotoLibraryAddUsageDescription": "AI Enhancer saves your enhanced images to your photo library."
+      }
     },
     "android": {
-      "usesCleartextTraffic": true
+      "package": "com.aienhancer.app",
+      "usesCleartextTraffic": true,
+      "permissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#0B0B10"
+      }
     },
     "web": {
       "favicon": "./assets/images/icon.png"
@@ -31,7 +45,15 @@
       ],
       "expo-font",
       "expo-web-browser",
-      "expo-image-picker"
+      "expo-image-picker",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow AI Enhancer to access your photos.",
+          "savePhotosPermission": "Allow AI Enhancer to save enhanced images to your library.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

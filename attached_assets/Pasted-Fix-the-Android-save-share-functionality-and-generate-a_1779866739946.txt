@@ -1,0 +1,102 @@
+Fix the Android save/share functionality and generate a working APK build.
+
+CURRENT ISSUES:
+
+==================================================
+ISSUE 1 — SAVE FAILED
+=====================
+
+Error:
+"ExpoMediaLibrary.requestPermissionsAsync has been rejected"
+
+Cause:
+Audio permission is not declared in AndroidManifest.
+
+REQUIRED FIX:
+
+* properly configure Android permissions
+* fix expo-media-library configuration
+* ensure image saving works on Android
+* request ONLY required permissions
+* avoid requesting unnecessary audio permissions
+* make save feature fully functional
+
+Update:
+
+* AndroidManifest.xml
+* app.json/app.config if needed
+* media library configuration
+* runtime permissions
+
+The Save button must:
+
+* save enhanced image to gallery successfully
+* work on Android devices
+* show success toast/snackbar
+* avoid crashes
+
+==================================================
+ISSUE 2 — SHARE FAILED
+======================
+
+Error:
+"writeAsStringAsync imported from expo-file-system is deprecated"
+
+REQUIRED FIX:
+
+* migrate from deprecated expo-file-system API
+* use latest supported Expo filesystem API
+* update all deprecated methods
+* ensure sharing works properly
+
+The Share button must:
+
+* share enhanced image correctly
+* work on Android
+* work without deprecated APIs
+* avoid runtime errors
+
+==================================================
+IMPORTANT
+=========
+
+Update all old Expo APIs to latest supported APIs.
+
+Check:
+
+* expo-media-library
+* expo-file-system
+* expo-sharing
+
+Use:
+
+* latest stable Expo-compatible implementation
+* proper async handling
+* proper error handling
+
+==================================================
+APK REQUIREMENT
+===============
+
+After fixing everything:
+
+1. Generate a WORKING Android APK
+2. Ensure APK builds successfully
+3. Ensure Save and Share work in APK
+4. Ensure enhancement screen works correctly
+5. Ensure no runtime crashes
+
+==================================================
+OUTPUT REQUIREMENTS
+===================
+
+1. Update all required source files
+2. Fix AndroidManifest permissions
+3. Fix deprecated APIs
+4. Build APK successfully
+5. Provide APK build instructions
+6. Generate release-ready APK
+
+IMPORTANT:
+Actually modify the existing project files in the workspace.
+Do not only explain the fixes.

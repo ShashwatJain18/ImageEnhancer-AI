@@ -167,43 +167,75 @@ const zoomStyles = StyleSheet.create({
 });
 
 // ─────────────────────────────────────────────────────────────
-// Native helpers — require() inside functions so web never loads them
-// Both save and share write to cache first, then open the system
-// share sheet (avoids MediaLibrary AUDIO permission issues in Expo Go)
+// Native file helpers — all use require() so web never loads them.
 // ─────────────────────────────────────────────────────────────
+
+/**
+ * Write base64 JPEG data to the app's cache directory.
+ * Returns the local file:// URI ready for MediaLibrary or Sharing.
+ */
 async function writeCacheFile(base64: string): Promise<string> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const FileSystem = require("expo-file-system");
-  const uri = (FileSystem.cacheDirectory ?? "") + `enhanced_${Date.now()}.png`;
+  const filename = `enhanced_${Date.now()}.jpg`;
+  const uri: string = (FileSystem.cacheDirectory as string ?? "") + filename;
+  // Use string literal 'base64' — EncodingType enum is deprecated in newer SDK
   await FileSystem.writeAsStringAsync(uri, base64, { encoding: "base64" });
   return uri;
 }
 
-async function saveToLibrary(base64: string): Promise<void> {
+/**
+ * Save the enhanced image to the device photo library.
+ *
+ * Strategy:
+ *  1. Request write-only permission (avoids READ_MEDIA_AUDIO on Android).
+ *  2. If granted → createAssetAsync saves directly to gallery.
+ *  3. If denied or any error → fall back to system share sheet so the user
+ *     can still manually save using their native Files / Photos app.
+ */
+async function saveToLibrary(base64: string): Promise<"gallery" | "sharesheet"> {
   const uri = await writeCacheFile(base64);
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const ML = require("expo-media-library");
+    // writeOnly = true → only requests READ_MEDIA_IMAGES, not READ_MEDIA_AUDIO
+    const { status } = await ML.requestPermissionsAsync(true);
+    if (status === "granted") {
+      await ML.createAssetAsync(uri);
+      return "gallery";
+    }
+  } catch {
+    // MediaLibrary unavailable (Expo Go permission conflict, simulator, etc.)
+    // Fall through to share sheet
+  }
+
+  // Fallback: share sheet lets the user save via Files / Photos app
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Sharing = require("expo-sharing");
-  const available = await Sharing.isAvailableAsync();
-  if (available) {
-    await Sharing.shareAsync(uri, {
-      mimeType: "image/png",
-      dialogTitle: "Save Enhanced Image",
-    });
-  } else {
-    throw new Error("Sharing is not available on this device.");
-  }
+  const available: boolean = await Sharing.isAvailableAsync();
+  if (!available) throw new Error("Sharing is not available on this device.");
+  await Sharing.shareAsync(uri, {
+    mimeType: "image/jpeg",
+    dialogTitle: "Save Enhanced Image",
+    UTI: "public.jpeg",
+  });
+  return "sharesheet";
 }
 
+/**
+ * Open the system share sheet for the enhanced image.
+ */
 async function shareFile(base64: string): Promise<void> {
   const uri = await writeCacheFile(base64);
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Sharing = require("expo-sharing");
-  const available = await Sharing.isAvailableAsync();
-  if (available) {
-    await Sharing.shareAsync(uri, { mimeType: "image/png" });
-  } else {
-    throw new Error("Sharing is not available on this device.");
-  }
+  const available: boolean = await Sharing.isAvailableAsync();
+  if (!available) throw new Error("Sharing is not available on this device.");
+  await Sharing.shareAsync(uri, {
+    mimeType: "image/jpeg",
+    UTI: "public.jpeg",
+  });
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -242,7 +274,7 @@ export default function ResultScreen() {
     scale,
   } = currentResult;
 
-  const afterUri = `data:image/png;base64,${enhancedBase64}`;
+  const afterUri = `data:image/jpeg;base64,${enhancedBase64}`;
 
   const handleDownload = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -250,12 +282,15 @@ export default function ResultScreen() {
       if (Platform.OS === "web") {
         const link = document.createElement("a");
         link.href = afterUri;
-        link.download = `enhanced_${Date.now()}.png`;
+        link.download = `enhanced_${Date.now()}.jpg`;
         link.click();
       } else {
-        await saveToLibrary(enhancedBase64);
+        const saved = await saveToLibrary(enhancedBase64);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Saved!", "Enhanced image saved to your photo library.");
+        if (saved === "gallery") {
+          Alert.alert("Saved to Gallery ✓", "Enhanced image saved to your photo library.");
+        }
+        // If saved === "sharesheet" the share sheet is already open — no extra alert needed
       }
     } catch (e: any) {
       Alert.alert("Save Failed", e.message ?? "Could not save image.");
